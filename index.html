@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pula Carrinho</title>
+    <!-- Tailwind CSS para estilização rápida da UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js para áudio -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <style>
+        /* Importa uma fonte do Google Fonts para os títulos */
+        @import url('https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap');
+
+        /* --- ESTILOS GERAIS --- */
+        body {
+            font-family: 'Inter', sans-serif; /* Fonte padrão */
+            background-color: #4e9ff0; /* Cor de fundo para preencher a tela inteira */
+            margin: 0;
+            overflow: hidden; /* Esconde barras de rolagem */
+        }
+
+        /* --- ESTRUTURA DO JOGO --- */
+        .game-wrapper {
+            position: relative; /* Base para o posicionamento absoluto das telas de UI */
+            width: 100vw; /* Ocupa a largura inteira da tela */
+            height: 100vh; /* Ocupa a altura inteira da tela */
+            overflow: hidden; /* Esconde o que sair dos limites */
+            /* Adicionado para centralizar o canvas em telas de desktop */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            /* O canvas terá seu tamanho definido via JavaScript para se adaptar */
+            display: block;
+        }
+
+        /* --- INTERFACE DO USUÁRIO (UI) --- */
+         #muteButton {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 15;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            background-color: rgba(0,0,0,0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #muteButton svg {
+            fill: white;
+            width: 24px;
+            height: 24px;
+        }
+        .info-bar { /* Barra de pontuação e recorde */
+            position: absolute; /* Posicionado sobre o canvas */
+            top: 20px; /* Distância do topo */
+            left: 0;
+            right: 0;
+            z-index: 5; /* Fica acima do canvas, mas abaixo de outras telas de UI */
+            display: flex;
+            justify-content: space-around;
+            width: 90%;
+            max-width: 400px;
+            margin: 0 auto; /* Centraliza horizontalmente */
+            font-size: 1.5rem; /* Aumenta um pouco para melhor leitura */
+            font-weight: 600;
+            color: white; /* Cor branca para contrastar com o fundo */
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5); /* Sombra para legibilidade */
+            background-color: #25417c; /* Adiciona o fundo azul escuro */
+            padding: 0.5rem 1rem; /* Adiciona espaçamento interno */
+            border-radius: 12px; /* Adiciona bordas arredondadas */
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); /* Adiciona uma leve sombra */
+        }
+        .ui-layer { /* Camada sobre o canvas para as telas de início e fim de jogo */
+            position: absolute;
+            /* O tamanho será definido via JS para corresponder ao canvas */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            z-index: 10;
+            opacity: 1;
+            pointer-events: auto;
+            transition: opacity 0.3s ease-in-out; /* Efeito de fade */
+        }
+        .is-hidden { /* Classe para esconder as telas de UI */
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+        /* --- TELA DE INÍCIO (HOME) --- */
+        #homeScreen {
+            background-image: url('https://i.imgur.com/NGpY3Gs.png');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        #homeScreen .game-button {
+            transform: translateY(5vh);
+            padding: 0.375rem 0.75rem; /* Reduz o padding */
+            font-size: 0.5625rem; /* Reduz a fonte */
+            background-color: #4e9ff0; /* Nova cor azul */
+        }
+
+        #homeScreen .game-button:hover {
+            background-color: #3a8de0; /* Tom de azul mais escuro para o hover */
+        }
+
+        /* --- BOTÕES --- */
+        .game-button {
+            padding: 0.75rem 1.5rem;
+            background-color: #4CAF50; /* Verde */
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.125rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: background-color 0.3s ease, transform 0.2s ease;
+            display: inline-block;
+            text-decoration: none;
+        }
+        .game-button:hover {
+            background-color: #45a049;
+            transform: scale(1.05); /* Efeito de crescimento ao passar o mouse */
+        }
+        .visit-site-button {
+            background-color: #f08c00; /* Laranja */
+        }
+        .visit-site-button:hover {
+            background-color: #d97d00;
+            transform: scale(1.05);
+        }
+
+        /* --- TELAS DE MENSAGEM (FIM DE JOGO E INSTRUÇÕES) --- */
+        .message-box { 
+            background: linear-gradient(145deg, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.9));
+            color: white;
+            padding: 1.5rem 2rem;
+            border-radius: 20px;
+            text-align: center;
+            width: 90%;
+            max-width: 350px;
+            border: 3px solid #f08c00;
+            box-shadow: 0 0 25px rgba(240, 140, 0, 0.6);
+            transform: scale(0.8); /* Estado inicial para a animação */
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Animação de "pulo" */
+        }
+        .ui-layer:not(.is-hidden) .message-box {
+            transform: scale(1); /* Estado final da animação de entrada */
+        }
+        .message-title { 
+            font-family: 'Luckiest Guy', cursive;
+            font-size: 2.8rem;
+            color: #FFC107; /* Amarelo */
+            text-shadow: 3px 3px 0px #000;
+            margin-bottom: 0.5rem;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body>
+    <!-- O wrapper agora ocupa a tela inteira e contém tudo -->
+    <div class="game-wrapper">
+        <!-- O canvas é onde o jogo é desenhado -->
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- A barra de informações agora é uma camada sobre o canvas -->
+        <div id="infoBar" class="info-bar is-hidden">
+            <div>Pontuação: <span id="currentScore">0</span></div>
+            <div>Recorde: <span id="highScore">0</span></div>
+        </div>
+        
+        <!-- Tela de início, fica sobre o canvas -->
+        <div id="homeScreen" class="ui-layer">
+             <button id="startButton" class="game-button">Iniciar Jogo</button>
+             <!-- Botão de Mudo movido para a tela de início -->
+             <div id="muteButton">
+                <svg id="soundOnIcon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"></path></svg>
+                <svg id="soundOffIcon" class="is-hidden" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"></path></svg>
+            </div>
+        </div>
+
+        <!-- Nova Tela de Instruções -->
+        <div id="instructionsScreen" class="ui-layer is-hidden">
+            <div class="message-box">
+                <p class="message-title">Como Jogar</p>
+                <p class="text-base font-normal mt-2">Pressione <strong>ESPAÇO</strong> ou <strong>TOQUE NA TELA</strong> para pular.</p>
+                <p class="text-base font-normal mt-2">Desvie dos obstáculos e marque o máximo de pontos!</p>
+                <div class="mt-4">
+                    <button id="playButton" class="game-button">Jogar!</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tela de fim de jogo, também sobre o canvas -->
+        <div id="gameOverScreen" class="ui-layer is-hidden">
+            <div class="message-box">
+                <p class="message-title">Fim de Jogo!</p>
+                <p>Sua pontuação é: <span id="finalScore">0</span></p>
+                <p class="text-base font-normal mt-2">Mas sabe onde você ganha prêmios de verdade? Acesse o site do Assaí e descubra!</p>
+                <div class="mt-4 flex flex-col items-center space-y-2">
+                    <button id="restartButton" class="game-button">Reiniciar</button>
+                    <a href="https://www.assai.com.br/" target="_blank" rel="noopener noreferrer" class="game-button visit-site-button">Aniversario Assaí 51 Anos</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- SEÇÃO DE INICIALIZAÇÃO ---
+
+        // Pega as referências dos elementos HTML para poder manipulá-los no JavaScript
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d'); // O contexto 2D é a "caneta" para desenhar no canvas
+        const infoBarEl = document.getElementById('infoBar');
+        const currentScoreEl = document.getElementById('currentScore');
+        const highScoreEl = document.getElementById('highScore');
+        const homeScreenEl = document.getElementById('homeScreen');
+        const startButton = document.getElementById('startButton');
+        const instructionsScreenEl = document.getElementById('instructionsScreen');
+        const playButton = document.getElementById('playButton');
+        const gameOverScreenEl = document.getElementById('gameOverScreen');
+        const restartButton = document.getElementById('restartButton');
+        const finalScoreEl = document.getElementById('finalScore');
+        const muteButton = document.getElementById('muteButton');
+        const soundOnIcon = document.getElementById('soundOnIcon');
+        const soundOffIcon = document.getElementById('soundOffIcon');
+
+        // --- VARIÁVEIS DE CONFIGURAÇÃO DO JOGO ---
+
+        // Dimensões do canvas (serão ajustadas dinamicamente)
+        let canvasWidth = 360;
+        let canvasHeight = 640;
+        
+        // Propriedades do carrinho
+        let cartWidth = 60; // Largura inicial da imagem do carrinho
+        let cartHeight = 46; // Altura inicial da imagem do carrinho
+        let cartX = canvasWidth / 4; // Posição inicial X
+        let cartY = canvasHeight / 2; // Posição inicial Y
+        let cartVelocityY = 0; // Velocidade vertical inicial
+        const gravity = 0.3; // Força da gravidade que puxa o carrinho para baixo
+        const lift = -6; // Força do pulo que joga o carrinho para cima
+
+        // Propriedades dos obstáculos (postes com logo)
+        let logoWidth = 84;
+        let poleWidth = 42;
+        let logoCapHeight = 48;
+        let billboardGap = 184;
+        let obstacleSpeed = 2.5;
+        let billboards = [];
+        let obstacleSpawnInterval = 120;
+        
+        // Variáveis de estado do jogo
+        let score = 0;
+        let highScore = localStorage.getItem('pulaCarrinhoHighScore') || 0;
+        let gameStarted = false;
+        let gameOver = false;
+        let frames = 0;
+        let animationFrameId;
+
+        // --- CONFIGURAÇÃO DE ÁUDIO ---
+        let audioStarted = false;
+        let isMuted = localStorage.getItem('pulaCarrinhoMuted') === 'true';
+
+        // Sintetizador para a música de fundo
+        const musicSynth = new Tone.Synth({
+            volume: -22, // Volume reduzido
+            oscillator: { type: 'pulse', width: 0.6 },
+            envelope: { attack: 0.01, decay: 0.1, sustain: 0.2, release: 0.4 },
+        }).toDestination();
+        const musicFilter = new Tone.AutoFilter("4n").toDestination().start();
+        musicSynth.connect(musicFilter);
+
+        // Melodia da música
+        const melody = new Tone.Sequence((time, note) => {
+            musicSynth.triggerAttackRelease(note, '8n', time);
+        }, ['C4', ['E4', 'G4'], 'C5', ['E5', 'G4'], 'C4', ['D4', 'F4'], 'B3', ['D4', 'F4']], '4n');
+        
+        // Efeitos sonoros
+        const jumpSynth = new Tone.Synth({ volume: -10, oscillator: {type: 'sine'}, envelope: {attack: 0.005, decay: 0.1, sustain: 0, release: 0.1} }).toDestination();
+        const gameOverSynth = new Tone.Synth({ volume: -10, oscillator: {type: 'triangle'}, envelope: {attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.5} }).toDestination();
+
+        // --- CARREGAMENTO DE IMAGENS ---
+
+        const cartImage = new Image(); cartImage.src = 'https://i.imgur.com/v3zkeWq.png';
+        const obstaclePoleImage = new Image(); obstaclePoleImage.src = 'https://i.imgur.com/0DQCmVo.png';
+        const obstacleLogoImage = new Image(); obstacleLogoImage.src = 'https://i.imgur.com/kbGtgw4.png';
+        const bushImage = new Image(); bushImage.src = 'https://i.imgur.com/VtmaAd8.png';
+        const cloudObstacleImage = new Image(); cloudObstacleImage.src = 'https://i.imgur.com/yQEqlCc.png';
+        const backgroundLogoImage = new Image(); backgroundLogoImage.src = 'https://i.imgur.com/6jHT7bS.png';
+
+        let imagesToLoad = 6;
+        function onImageLoad() {
+            imagesToLoad--;
+            if (imagesToLoad === 0) {
+                init(); // Inicia o jogo quando todas as imagens carregarem
+            }
+        }
+        cartImage.onload = onImageLoad;
+        obstaclePoleImage.onload = onImageLoad;
+        obstacleLogoImage.onload = onImageLoad;
+        bushImage.onload = onImageLoad;
+        cloudObstacleImage.onload = onImageLoad;
+        backgroundLogoImage.onload = onImageLoad;
+
+
+        // Arrays para os elementos de fundo com efeito parallax
+        let backgroundLogos = [];
+        let topClouds = []; // Nova camada de nuvens para o topo
+
+        // --- FUNÇÕES DE NUVENS E LOGOS DE FUNDO (EFEITO PARALLAX) ---
+
+        function initBackgroundLogos() {
+            backgroundLogos = [];
+            for (let i = 0; i < 7; i++) {
+                const scale = Math.random() * 0.5 + 0.5;
+                const logoBgWidth = 100 * scale; 
+                const logoBgHeight = logoBgWidth; 
+                backgroundLogos.push({
+                    x: Math.random() * canvasWidth, y: Math.random() * canvasHeight,
+                    width: logoBgWidth, height: logoBgHeight,
+                    speed: Math.random() * 0.2 + 0.1, opacity: Math.random() * 0.1 + 0.05
+                });
+            }
+        }
+        
+        function initTopClouds() {
+            topClouds = [];
+            const cloudCount = (canvasWidth > canvasHeight) ? 80 : 20; 
+            for (let i = 0; i < cloudCount; i++) { 
+                const isForeground = Math.random() > 0.5;
+                const speed = isForeground ? 0.4375 : 0.25;
+                const scale = isForeground ? 1 : 0.8;
+                const cloudWidth = logoWidth * 1.5 * scale;
+                const cloudHeight = cloudWidth / 1.8;
+                topClouds.push({
+                    x: Math.random() * (canvasWidth * 1.5), 
+                    y: Math.random() * (canvasHeight * 0.01) - (cloudHeight * 0.4), 
+                    width: cloudWidth, height: cloudHeight, speed: speed
+                });
+            }
+        }
+
+        function drawBackgroundLogos() {
+            backgroundLogos.forEach(logo => {
+                ctx.save(); ctx.globalAlpha = logo.opacity;
+                ctx.drawImage(backgroundLogoImage, logo.x, logo.y, logo.width, logo.height);
+                ctx.restore();
+            });
+        }
+        
+        function drawTopClouds() {
+            topClouds.forEach(cloud => {
+                ctx.drawImage(cloudObstacleImage, cloud.x, cloud.y, cloud.width, cloud.height);
+            });
+        }
+
+        function updateBackgroundLogos() {
+            backgroundLogos.forEach(logo => {
+                logo.x -= logo.speed;
+                if (logo.x + logo.width < 0) {
+                    logo.x = canvasWidth;
+                    logo.y = Math.random() * canvasHeight;
+                }
+            });
+        }
+        
+        function updateTopClouds() {
+            topClouds.forEach(cloud => {
+                cloud.x -= cloud.speed;
+                if (cloud.x + cloud.width < 0) {
+                    cloud.x = canvasWidth;
+                    cloud.y = Math.random() * (canvasHeight * 0.01) - (cloud.height * 0.4); 
+                }
+            });
+        }
+
+        // --- FUNÇÃO DE RESPONSIVIDADE ---
+
+        function resizeCanvas() {
+            const winW = window.innerWidth;
+            const winH = window.innerHeight;
+            let newWidth, newHeight;
+
+            if (gameStarted) {
+                newWidth = winW; newHeight = winH;
+            } else {
+                if (winW > winH) { newHeight = winH; newWidth = winH * (9 / 16); } 
+                else { newWidth = winW; newHeight = winH; }
+            }
+
+            canvas.style.width = `${newWidth}px`; canvas.style.height = `${newHeight}px`;
+            canvas.width = newWidth; canvas.height = newHeight;
+
+            homeScreenEl.style.width = `${newWidth}px`; homeScreenEl.style.height = `${newHeight}px`;
+            instructionsScreenEl.style.width = `${newWidth}px`; instructionsScreenEl.style.height = `${newHeight}px`;
+            gameOverScreenEl.style.width = `${newWidth}px`; gameOverScreenEl.style.height = `${newHeight}px`;
+
+            canvasWidth = canvas.width; canvasHeight = canvas.height;
+            cartX = canvasWidth / 4; cartY = canvasHeight / 2;
+            
+            const baseHeight = canvasHeight / 13;
+            cartHeight = baseHeight; cartWidth = cartHeight * 1.3;
+
+            logoCapHeight = canvasHeight / 11; logoWidth = logoCapHeight / 0.58;
+            poleWidth = logoWidth / 1.75 * 0.7; billboardGap = canvasHeight / 3.5;
+            
+            if (!gameStarted) { drawHomeScreenContent(); }
+        }
+        window.addEventListener('resize', resizeCanvas);
+        
+        // --- FUNÇÕES DO CARRINHO ---
+
+        function drawCart() {
+            ctx.drawImage(cartImage, cartX - cartWidth / 2, cartY - cartHeight / 2, cartWidth, cartHeight);
+        }
+
+        function updateCart() {
+            cartVelocityY += gravity; cartY += cartVelocityY;
+            if (cartY + cartHeight / 2 > canvasHeight || cartY - cartHeight / 2 < 0) { endGame(); }
+        }
+
+        function flap() {
+            if (!gameOver) {
+                cartVelocityY = lift;
+                jumpSynth.triggerAttackRelease('C5', '8n');
+            }
+        }
+
+        // --- FUNÇÕES DOS OBSTÁCULOS ---
+
+        function drawBillboards() {
+            billboards.forEach(b => {
+                const poleX = b.x + (logoWidth - poleWidth) / 2;
+                const bottomCapY = b.gapY + b.gapHeight;
+                ctx.drawImage(obstaclePoleImage, poleX, bottomCapY + 10, poleWidth, canvasHeight - bottomCapY );
+                ctx.drawImage(obstacleLogoImage, b.x, bottomCapY, logoWidth, logoCapHeight);
+                const bushHeight = poleWidth * 1.5; const bushWidth = bushHeight * 1.5;
+                ctx.drawImage(bushImage, poleX + (poleWidth / 2) - (bushWidth / 2), canvasHeight - bushHeight * 0.8, bushWidth, bushHeight);
+                ctx.drawImage(obstaclePoleImage, poleX, 0, poleWidth, b.gapY - 15);
+                ctx.save(); ctx.translate(b.x + logoWidth / 2, b.gapY - logoCapHeight / 2);
+                ctx.scale(1, -1);
+                ctx.drawImage(obstacleLogoImage, -logoWidth / 2, -logoCapHeight / 2, logoWidth, logoCapHeight);
+                ctx.restore();
+            });
+        }
+
+
+        function updateBillboards() {
+            if (frames % obstacleSpawnInterval === 0) {
+                let gapY = Math.random() * (canvasHeight - billboardGap - 160) + 80;
+                billboards.push({ x: canvasWidth, gapY: gapY, gapHeight: billboardGap, scored: false });
+            }
+            billboards.forEach(b => {
+                b.x -= obstacleSpeed;
+                const collisionPadding = 10;
+                const cartHitbox = { left: cartX - cartWidth / 2 + collisionPadding, right: cartX + cartWidth / 2 - collisionPadding, top: cartY - cartHeight / 2 + collisionPadding, bottom: cartY + cartHeight / 2 - collisionPadding };
+                const topObstacleHitbox = { left: b.x + collisionPadding, right: b.x + logoWidth - collisionPadding, top: 0, bottom: b.gapY - collisionPadding };
+                const bottomObstacleHitbox = { left: b.x + collisionPadding, right: b.x + logoWidth - collisionPadding, top: b.gapY + b.gapHeight + collisionPadding, bottom: canvasHeight };
+
+                if ((cartHitbox.right > topObstacleHitbox.left && cartHitbox.left < topObstacleHitbox.right && cartHitbox.top < topObstacleHitbox.bottom) ||
+                    (cartHitbox.right > bottomObstacleHitbox.left && cartHitbox.left < bottomObstacleHitbox.right && cartHitbox.bottom > bottomObstacleHitbox.top)) {
+                    endGame();
+                }
+
+                if (b.x + logoWidth < cartX && !b.scored) {
+                    score++; b.scored = true;
+                    updateScoreDisplay();
+                    if (score > 0 && score % 5 === 0) {
+                        obstacleSpeed += 0.2;
+                        if (obstacleSpawnInterval > 80) { obstacleSpawnInterval -= 1; }
+                    }
+                }
+            });
+            billboards = billboards.filter(b => b.x + logoWidth > 0);
+        }
+
+        // --- FUNÇÕES DE CONTROLE DO JOGO ---
+
+        function gameLoop() {
+            if (gameOver) return;
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+            ctx.fillStyle = '#4e9ff0'; ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+            
+            drawBackgroundLogos(); updateBackgroundLogos();
+            drawCart(); updateCart();
+            drawBillboards(); updateBillboards();
+            drawTopClouds(); updateTopClouds();
+
+            frames++;
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function updateScoreDisplay() {
+            currentScoreEl.textContent = score;
+            if (score > highScore) {
+                highScore = score;
+                highScoreEl.textContent = highScore;
+                localStorage.setItem('pulaCarrinhoHighScore', highScore);
+            }
+        }
+        
+        function drawHomeScreenContent() {
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+        }
+        
+        function init() {
+            gameStarted = false;
+            resizeCanvas();
+            highScoreEl.textContent = highScore;
+            homeScreenEl.classList.remove('is-hidden');
+            instructionsScreenEl.classList.add('is-hidden');
+            gameOverScreenEl.classList.add('is-hidden');
+            infoBarEl.classList.add('is-hidden');
+            initBackgroundLogos();
+            initTopClouds();
+            drawHomeScreenContent();
+        }
+
+        function startGame() {
+            if (gameStarted) return;
+            if (!audioStarted) {
+                Tone.start(); audioStarted = true;
+                Tone.Transport.start(); melody.start(0);
+            }
+            if (Tone.Transport.state !== 'started') {
+                 Tone.Transport.start();
+            }
+
+            gameStarted = true; resizeCanvas();
+            cartY = canvasHeight / 2; cartVelocityY = 0;
+            billboards = []; score = 0; frames = 0;
+            obstacleSpeed = 2.5; obstacleSpawnInterval = 120;
+            gameOver = false;
+
+            updateScoreDisplay(); initBackgroundLogos(); initTopClouds();
+            
+            homeScreenEl.classList.add('is-hidden');
+            instructionsScreenEl.classList.add('is-hidden');
+            gameOverScreenEl.classList.add('is-hidden');
+            infoBarEl.classList.remove('is-hidden');
+
+            if (animationFrameId) { cancelAnimationFrame(animationFrameId); }
+            gameLoop();
+        }
+
+        function endGame() {
+            if (gameOver) return;
+            gameOver = true; gameStarted = false;
+            cancelAnimationFrame(animationFrameId);
+            gameOverSynth.triggerAttackRelease('C3', '0.5');
+            Tone.Transport.stop();
+            
+            finalScoreEl.textContent = score;
+            updateScoreDisplay();
+            gameOverScreenEl.classList.remove('is-hidden');
+            infoBarEl.classList.add('is-hidden');
+        }
+        
+        function updateMuteButton() {
+            if (isMuted) {
+                soundOnIcon.classList.add('is-hidden');
+                soundOffIcon.classList.remove('is-hidden');
+            } else {
+                soundOnIcon.classList.remove('is-hidden');
+                soundOffIcon.classList.add('is-hidden');
+            }
+        }
+
+        // --- CONTROLES DO JOGADOR ---
+
+        function handleUserAction(e) {
+            e.preventDefault();
+            if (gameStarted) { flap(); }
+        }
+
+        document.addEventListener('keydown', (e) => { if (e.code === 'Space') handleUserAction(e); });
+        canvas.addEventListener('touchstart', handleUserAction);
+        canvas.addEventListener('mousedown', handleUserAction);
+
+        startButton.addEventListener('click', () => {
+            homeScreenEl.classList.add('is-hidden');
+            instructionsScreenEl.classList.remove('is-hidden');
+        });
+        playButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', init);
+        
+        muteButton.addEventListener('click', () => {
+            isMuted = !isMuted;
+            Tone.Destination.mute = isMuted;
+            localStorage.setItem('pulaCarrinhoMuted', isMuted);
+            updateMuteButton();
+        });
+        
+        // Configuração inicial do som
+        Tone.Destination.mute = isMuted;
+        updateMuteButton();
+
+    </script>
+</body>
+</html>
+```
+
+### Onde ajustar o volume do som:
+
+Conforme prometido, aqui estão as linhas exatas no código onde você pode controlar o volume. Elas estão na seção **"CONFIGURAÇÃO DE ÁUDIO"**:
+
+* **Música de Fundo (linha 301):**
+    ```javascript
+    const musicSynth = new Tone.Synth({
+        volume: -12, // <-- AQUI
+        //...
+    }).toDestination();
+    ```
+* **Som do Pulo (linha 312):**
+    ```javascript
+    const jumpSynth = new Tone.Synth({ volume: -10, /*...*/ }).toDestination();
+    ```
+* **Som de Fim de Jogo (linha 313):**
+    ```javascript
+    const gameOverSynth = new Tone.Synth({ volume: -10, /*...*/ }).toDestination();
+    
+

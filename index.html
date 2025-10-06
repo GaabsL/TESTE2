@@ -271,19 +271,12 @@
         let audioStarted = false;
         let isMuted = localStorage.getItem('pulaCarrinhoMuted') === 'true';
 
-        // Sintetizador para a música de fundo
-        const musicSynth = new Tone.Synth({
-            volume: -22, // Volume reduzido
-            oscillator: { type: 'pulse', width: 0.6 },
-            envelope: { attack: 0.01, decay: 0.1, sustain: 0.2, release: 0.4 },
+        // Player para o jingle da campanha
+        const musicPlayer = new Tone.Player({
+            url: "https://files.catbox.moe/f7cybe.mpeg",
+            loop: true,
+            volume: -14 // Volume ajustado
         }).toDestination();
-        const musicFilter = new Tone.AutoFilter("4n").toDestination().start();
-        musicSynth.connect(musicFilter);
-
-        // Melodia da música
-        const melody = new Tone.Sequence((time, note) => {
-            musicSynth.triggerAttackRelease(note, '8n', time);
-        }, ['C4', ['E4', 'G4'], 'C5', ['E5', 'G4'], 'C4', ['D4', 'F4'], 'B3', ['D4', 'F4']], '4n');
         
         // Efeitos sonoros
         const jumpSynth = new Tone.Synth({ volume: -10, oscillator: {type: 'sine'}, envelope: {attack: 0.005, decay: 0.1, sustain: 0, release: 0.1} }).toDestination();
@@ -528,12 +521,19 @@
 
         function startGame() {
             if (gameStarted) return;
+
             if (!audioStarted) {
                 Tone.start(); audioStarted = true;
-                Tone.Transport.start(); melody.start(0);
             }
-            if (Tone.Transport.state !== 'started') {
-                 Tone.Transport.start();
+
+            // Garante que o player esteja carregado antes de iniciar
+            if (musicPlayer.loaded) {
+                musicPlayer.start();
+            } else {
+                // Se não carregou, espera o buffer carregar e então inicia
+                Tone.loaded().then(() => {
+                    musicPlayer.start();
+                });
             }
 
             gameStarted = true; resizeCanvas();
@@ -558,7 +558,7 @@
             gameOver = true; gameStarted = false;
             cancelAnimationFrame(animationFrameId);
             gameOverSynth.triggerAttackRelease('C3', '0.5');
-            Tone.Transport.stop();
+            musicPlayer.stop();
             
             finalScoreEl.textContent = score;
             updateScoreDisplay();
@@ -608,25 +608,4 @@
     </script>
 </body>
 </html>
-```
-
-### Onde ajustar o volume do som:
-
-Conforme prometido, aqui estão as linhas exatas no código onde você pode controlar o volume. Elas estão na seção **"CONFIGURAÇÃO DE ÁUDIO"**:
-
-* **Música de Fundo (linha 301):**
-    ```javascript
-    const musicSynth = new Tone.Synth({
-        volume: -12, // <-- AQUI
-        //...
-    }).toDestination();
-    ```
-* **Som do Pulo (linha 312):**
-    ```javascript
-    const jumpSynth = new Tone.Synth({ volume: -10, /*...*/ }).toDestination();
-    ```
-* **Som de Fim de Jogo (linha 313):**
-    ```javascript
-    const gameOverSynth = new Tone.Synth({ volume: -10, /*...*/ }).toDestination();
-    
 

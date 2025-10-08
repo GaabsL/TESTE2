@@ -617,8 +617,26 @@
         updateMuteButton();
 
     </script>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    var botao = document.querySelector('.visit-site-button');
+    if (botao) {
+      botao.addEventListener('click', function() {
+        gtag('event', 'clique_aniversario', {
+          event_category: 'Jogo',
+          event_label: 'Botão Aniversário Assaí 51 Anos',
+          value: 1
+        });
+      });
+    }
+  });
+</script>
+
+
 </body>
 </html>
+
 
 
 
